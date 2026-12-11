@@ -14,13 +14,13 @@ Names identify the compatible customer portal. This project is unofficial and un
 
 See [multi-account.md](multi-account.md) for per-account device / unique_id rules.
 
-## Price Plan sensors and “Unavailable”
+## Budget variance sensors and “Unavailable”
 
-These entities require a successful Price Plan (`/EppHistorySpreadsheet`) history:
+These entities are calculated from the billing download on a budget-billing account. They are not loaded from a separate Price Plan export:
 
 - Actual Bill Charges
 - Budget Billing Installment
 - Monthly Budget Variance
 - Accumulated Budget Variance
 
-They stay **Unavailable** when `plan_capability` is not `budget_billing` or Price Plan rows are empty (fetch failed, non-budget account, or not yet refreshed). They are not legacy leftovers.
+They stay **Unavailable** when `plan_capability` is not `budget_billing` or no price-plan rows were stored (non-budget account, or the download has not completed). They are not leftovers from an older version.

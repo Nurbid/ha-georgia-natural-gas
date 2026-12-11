@@ -1,9 +1,10 @@
 # GNG portal v3 protocol (2026-12-10)
 
 The customer portal moved from `https://myaccount.gng.com` to `https://gng.com`.
-v0.2 talks to the old RequestBroker (`/Login`, `/api/WebApi/RequestBroker`,
-`/DownloadDataFile`, `/EppHistorySpreadsheet`). Those routes are gone.
-v0.3 has to speak Livewire on `gng.com`.
+v0.2 used the old RequestBroker (`/Login`, `/api/WebApi/RequestBroker`,
+`/DownloadDataFile`, `/EppHistorySpreadsheet`). Those routes are gone,
+and that client is no longer in this repository.
+v0.3 speaks Livewire on `gng.com`.
 
 `custom_components/gng/portal.py` speaks this protocol. The coordinator
 and config flow use it. A headless login from this machine downloaded all
@@ -154,10 +155,9 @@ Price Plan / `EppHistorySpreadsheet` is gone. Budget installment is
 `Budget Billing Amount`. Charge parts are the gas, other, discounts, and tax
 columns. Variance columns are not in the download.
 
-Each history row has a statement date and a day count. The My Bill page shows
-a single current billing-period range, and that range is not a field on the
-history rows. Statement date plus day count does not identify the period
-start and end. Daily Energy estimates cannot be placed until that is solved.
+Service-period start and end are not columns either. v0.3 reconstructs them
+from the current Billing Period summary and each row's day count, as described
+in the mapping above, and places daily Energy estimates on those dates.
 
 ## Confirmed from a headless session
 

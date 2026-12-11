@@ -1,5 +1,7 @@
 # Energy cost + multi-source design
 
+> Historical. This note describes the v0.2 portal at `https://myaccount.gng.com`. Those routes are gone. v0.3 is documented in [2026-12-10-portal-v3-protocol.md](2026-12-10-portal-v3-protocol.md).
+
 **Date:** 2026-11-15  
 **Branch:** `feat/energy-cost-multisource`  
 **Status:** Approved for implementation

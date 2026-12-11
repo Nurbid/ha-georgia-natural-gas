@@ -22,7 +22,7 @@ If you need official account support, contact GNG — not the maintainers of thi
 
 - Authenticates with your GNG customer-portal credentials.
 - Retrieves detailed billing history from the GNG customer portal.
-- Creates sensors for gas usage, billing charges, payments, meter readings, and billing-period details.
+- Creates sensors for gas usage, billing charges, payments, and billing-period details. Meter reading and heating degree days stay empty.
 - Estimates daily gas consumption from actual billed therm totals and exposes a cumulative therm sensor for Home Assistant Energy.
 - Retains previously retrieved billing records locally across Home Assistant restarts.
 - Supports manual credential reconfiguration and automatic reauthentication.
@@ -76,7 +76,7 @@ The integration creates sensors for the latest available billing record:
 | Taxes | Taxes assessed |
 | Payments | Sum of payments |
 | Balance Forward | Balance carried into the bill |
-| Budget Billing Amount | Budget billing amount from Detailed export |
+| Budget Billing Amount | Budget billing amount from the billing download |
 | Guaranteed Billing Amount | Guaranteed billing amount |
 | Amount Due | Amount due as reported by GNG |
 | Meter Reading | Empty. The new portal does not publish a meter reading |
@@ -135,7 +135,7 @@ yesterday until a newer bill arrives. The current day is not counted as a
 complete day. These are estimates, not measured daily meter or rate data.
 
 Daily estimates are republished after each portal poll and again at local
-**00:05** without contacting GNG, so Energy keeps advancing between weekly
+**00:05** without contacting GNG, so Energy keeps advancing between
 polls. Re-publishes upsert by timestamp, so a new bill can replace earlier
 estimates for that period without duplicating rows.
 

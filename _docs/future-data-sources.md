@@ -1,6 +1,8 @@
 # Future GNG data sources (stubs)
 
-Verified export endpoints exist (see `gng-client` discovery) but are **not** polled by this integration yet. They are reserved for later phases once Energy consumption + total cost are stable.
+Historical. These export paths belonged to `https://myaccount.gng.com` and are gone. v0.3 downloads billing, usage, and payment history from My Bill on `https://gng.com`. See [2026-12-10-portal-v3-protocol.md](2026-12-10-portal-v3-protocol.md).
+
+The table below records what v0.2 deferred. It is not a list of endpoints to add.
 
 | Source | Export | Intended use | Why deferred |
 | --- | --- | --- | --- |
@@ -10,16 +12,16 @@ Verified export endpoints exist (see `gng-client` discovery) but are **not** pol
 | DownloadData Summary | Summary CSV | Reconciliation totals | Derivable from Detailed |
 | Other price plans | Unknown URLs | Non-budget plan types | Need live account samples |
 
-## Plan-capability stub
+## Plan capability
 
-`plan_capability` on the coordinator:
+`plan_capability` on the coordinator, as of v0.3:
 
-- `budget_billing` — EppHistory rows present
-- `none` — fetch succeeded, empty history
-- `unknown` — fetch failed / unparsed
+- `budget_billing` — the billing download includes a non-zero Budget Billing Amount
+- `none` — the download succeeded and every budget amount is zero
+- `unknown` — the download failed or could not be parsed
 
-Future plan types should plug into the same capability + cost-resolver interface without assuming `/BudgetBillingPlan` is universal.
+Budget variance sensors stay unavailable unless capability is `budget_billing` and price-plan rows were stored. v0.3 does not call `/BudgetBillingPlan` or `/EppHistorySpreadsheet`.
 
 ## Multi-account stub
 
-Portal `AccountNumbers` selection remains `"1"`. Coordinator storage keys already namespace by selection for a future discovery UI. Device / entity identity already includes `account{N}` — see [multi-account.md](multi-account.md).
+Account selection remains `"1"`. Coordinator storage keys already namespace by selection for a future discovery UI. Device / entity identity already includes `account{N}` — see [multi-account.md](multi-account.md).

@@ -1,5 +1,7 @@
 # Energy cost + multi-source implementation plan
 
+> Historical. This plan was carried out against the old portal. v0.3 uses My Bill on `https://gng.com`. See [2026-12-10-portal-v3-protocol.md](2026-12-10-portal-v3-protocol.md).
+
 > Implement on `feat/energy-cost-multisource` with one commit per task below.
 
 **Goal:** Energy-ready cumulative USD cost entity + Price Plan fetch + weekly configurable poll + incremental Detailed downloads.
