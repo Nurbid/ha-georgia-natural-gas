@@ -13,11 +13,11 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import SelectSelector, SelectSelectorConfig
 
 from .api import (
-    GeorgiaNaturalGasClient,
     GNGAuthenticationError,
     GNGConnectionError,
     GNGError,
 )
+from .portal import PortalClient
 from .const import (
     ACCOUNT_OPTIONS,
     CONF_ACCOUNT_NUMBER,
@@ -54,7 +54,7 @@ class GeorgiaNaturalGasConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             self._abort_if_unique_id_configured()
 
             session = async_get_clientsession(self.hass)
-            client = GeorgiaNaturalGasClient(session, username, password)
+            client = PortalClient(session, username, password)
 
             try:
                 await client.login()
@@ -111,7 +111,7 @@ class GeorgiaNaturalGasConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 await self.async_set_unique_id(username.casefold())
                 self._abort_if_unique_id_configured()
 
-            client = GeorgiaNaturalGasClient(
+            client = PortalClient(
                 async_get_clientsession(self.hass),
                 username,
                 password,
@@ -177,7 +177,7 @@ class GeorgiaNaturalGasConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             password = user_input[CONF_PASSWORD]
 
             session = async_get_clientsession(self.hass)
-            client = GeorgiaNaturalGasClient(
+            client = PortalClient(
                 session,
                 username,
                 password,

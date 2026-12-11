@@ -79,8 +79,8 @@ The integration creates sensors for the latest available billing record:
 | Budget Billing Amount | Budget billing amount from Detailed export |
 | Guaranteed Billing Amount | Guaranteed billing amount |
 | Amount Due | Amount due as reported by GNG |
-| Meter Reading | Meter reading reported on the bill |
-| Heating Degree Days | Heating degree days for the billing period |
+| Meter Reading | Empty. The new portal does not publish a meter reading |
+| Heating Degree Days | Empty. The new portal does not publish heating degree days |
 | Average Temperature | Average temperature for the billing period |
 | Days of Service | Number of days in the billing period |
 | Bill Date | Date of the bill |
@@ -121,11 +121,12 @@ source.
    (`gng:estimated_daily_service_cost_…`).
 2. Do **not** point Energy at the **Gas Service Cost** sensor entity.
 
-Cost values come from GNG Price Plan **Actual Bill Charges** when available.
-If Price Plan history is missing (non-budget accounts), the integration falls
-back to `Gas Charges + Taxes + Other Charges + Promotional Discounts` from
-the Detailed billing export. Budget installments and payment history are
-never used as Energy costs.
+Cost values are `Gas Service Charges + Taxes + Other Charges + Discounts + Rewards`
+from the billing download. On a budget-billing account the installment is
+`Budget Billing Amount`, and the monthly variance is actual charges minus
+that installment. The accumulated variance continues from any older stored
+Price Plan total, then adds these calculated months. Budget installments and
+payment history are never used as Energy costs.
 
 Because GNG only supplies billing-period totals, the integration distributes
 each bill's actual therms and actual service cost evenly across the days in
@@ -149,13 +150,16 @@ the recorder `sum` reset; the new external series are the supported path.
 
 ## Data and polling
 
-- The integration requests Detailed billing data and Price Plan
-  (`/EppHistorySpreadsheet`) history from the GNG customer portal.
-- The first update downloads up to ~24 months of Detailed history.
-- Later updates request the current bill only (merged into local history) plus
-  the full Price Plan spreadsheet (no date-range filter on that export).
-- The default update interval is **7 days** and is configurable in the
-  integration options (1–30 days).
+- The integration signs in at `https://gng.com/my-gng` with the password form
+  and downloads billing, usage, and payment history from My Bill.
+- Each download contains the history the portal currently returns (12 months
+  on the account used to build v0.3). Older stored bills are kept.
+- Service period start and end are not columns. The current bill's range is
+  read from My Bill, and older bills walk backward by their day counts.
+- Meter readings and heating degree days are not in the download. Those
+  sensors stay empty.
+- The default update interval is **14 days** and is configurable in the
+  integration options (7–30 days).
 - Retrieved billing history is stored locally by Home Assistant and merged with subsequent downloads.
 - Historical records are kept separately for each configured portal account selection.
 - Multi-account portal discovery is not implemented yet; selection remains `"1"`.

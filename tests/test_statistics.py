@@ -45,6 +45,19 @@ def _series(records):
     )
 
 
+def test_meter_statistics_stop_when_the_reading_is_missing() -> None:
+    """The new portal has no meter reading, so the CCF series stops there."""
+
+    current = replace(_record(), meter_reading=None)
+    series = [
+        item
+        for item in _series([current])
+        if item[0]["statistic_id"].startswith("gng:gas_consumption_")
+    ]
+
+    assert series == []
+
+
 def test_builds_energy_dashboard_gas_statistics() -> None:
     """Cumulative meter readings become CCF statistics with correct dates."""
     current = _record()

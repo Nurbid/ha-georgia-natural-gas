@@ -18,10 +18,10 @@ class BillingRecord:
     bill_from_date: date
     bill_to_date: date
     days_of_service: int
-    meter_reading: int
+    meter_reading: int | None
     gas_used_therms: Decimal
-    heating_degree_days: Decimal
-    average_temperature: Decimal
+    heating_degree_days: Decimal | None
+    average_temperature: Decimal | None
     sum_of_payments: Decimal
     balance_forward: Decimal
     gas_charges_excl_taxes: Decimal
@@ -166,7 +166,9 @@ def parse_billing_csv(csv_data: str) -> list[BillingRecord]:
     return records
 
 
-def serialize_billing_record(record: BillingRecord) -> dict[str, str | int]:
+def serialize_billing_record(
+    record: BillingRecord,
+) -> dict[str, str | int | None]:
     """Convert a BillingRecord into JSON-compatible data."""
 
     data = asdict(record)
@@ -178,7 +180,21 @@ def serialize_billing_record(record: BillingRecord) -> dict[str, str | int]:
     return data
 
 
-def deserialize_billing_record(data: dict[str, str | int]) -> BillingRecord:
+def _optional_int(value: str | int | None) -> int | None:
+    if value is None or value == "":
+        return None
+    return int(value)
+
+
+def _optional_decimal(value: str | int | None) -> Decimal | None:
+    if value is None or value == "":
+        return None
+    return Decimal(str(value))
+
+
+def deserialize_billing_record(
+    data: dict[str, str | int | None],
+) -> BillingRecord:
     """Reconstruct a BillingRecord from stored data."""
 
     return BillingRecord(
@@ -189,10 +205,10 @@ def deserialize_billing_record(data: dict[str, str | int]) -> BillingRecord:
         bill_from_date=date.fromisoformat(str(data["bill_from_date"])),
         bill_to_date=date.fromisoformat(str(data["bill_to_date"])),
         days_of_service=int(data["days_of_service"]),
-        meter_reading=int(data["meter_reading"]),
+        meter_reading=_optional_int(data.get("meter_reading")),
         gas_used_therms=Decimal(str(data["gas_used_therms"])),
-        heating_degree_days=Decimal(str(data["heating_degree_days"])),
-        average_temperature=Decimal(str(data["average_temperature"])),
+        heating_degree_days=_optional_decimal(data.get("heating_degree_days")),
+        average_temperature=_optional_decimal(data.get("average_temperature")),
         sum_of_payments=Decimal(str(data["sum_of_payments"])),
         balance_forward=Decimal(str(data["balance_forward"])),
         gas_charges_excl_taxes=Decimal(str(data["gas_charges_excl_taxes"])),

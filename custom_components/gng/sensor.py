@@ -18,7 +18,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
-from .api import BASE_URL
+from .portal import BASE_URL
 from .const import (
     DOMAIN,
     INTEGRATION_NAME,
@@ -321,7 +321,7 @@ def _device_info(
         },
         "name": account_device_name(account_selection),
         "manufacturer": MANUFACTURER,
-        "configuration_url": BASE_URL,
+        "configuration_url": f"{BASE_URL}/my-account/my-bill",
     }
     # Device name stays "GNG AccountN" for stable entity_id slugs. Address /
     # account number live on the config entry title; optional display rename

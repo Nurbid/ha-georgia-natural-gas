@@ -49,7 +49,7 @@
     "step": {
       "init": {
         "title": "Georgia Natural Gas (GNG) - Unofficial options",
-        "description": "Choose the GNG account and how often billing data should be refreshed. After the first full history download, subsequent updates request only the current bill plus Price Plan history.",
+        "description": "Choose the GNG account and how often billing data should be refreshed. Each update downloads the billing, usage, and payment history available on My Bill.",
         "data": {
           "account_selection": "GNG account selection",
           "update_interval_days": "Update interval (days)"

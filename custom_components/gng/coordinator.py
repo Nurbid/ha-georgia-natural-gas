@@ -1,9 +1,7 @@
 """Data coordinator for GNG."""
 
-import calendar
-import csv
 import logging
-from datetime import UTC, date, timedelta
+from datetime import date, timedelta
 from decimal import Decimal
 
 import aiohttp
@@ -24,7 +22,6 @@ from homeassistant.helpers.update_coordinator import (
 from homeassistant.util import dt as dt_util
 
 from .api import (
-    GeorgiaNaturalGasClient,
     GNGAuthenticationError,
     GNGError,
     validate_billing_records,
@@ -49,15 +46,17 @@ from .identity import account_display_name
 from .models import (
     deserialize_billing_record,
     merge_billing_records,
-    parse_billing_csv,
     serialize_billing_record,
+)
+from .portal import PortalClient
+from .portal_history import (
+    assemble_portal_history,
+    canonical_account_number,
 )
 from .price_plan import (
     build_cost_by_bill_date,
     deserialize_price_plan_period,
-    detect_plan_capability,
     merge_price_plan_periods,
-    parse_price_plan_csv,
     serialize_price_plan_period,
 )
 from .statistics import (
@@ -69,27 +68,6 @@ from .statistics import (
 from .storage import migrate_storage_data
 
 _LOGGER = logging.getLogger(__name__)
-
-
-def _subtract_months(value, months):
-    """Subtract calendar months while preserving a valid day."""
-
-    month_index = value.month - 1 - months
-    year = value.year + month_index // 12
-    month = month_index % 12 + 1
-    day = min(value.day, calendar.monthrange(year, month)[1])
-
-    return value.replace(year=year, month=month, day=day)
-
-
-def _iso_utc_date(value) -> str:
-    """Format a datetime as the GNG DownloadData ISO UTC string."""
-
-    return (
-        value.astimezone(UTC)
-        .isoformat(timespec="milliseconds")
-        .replace("+00:00", "Z")
-    )
 
 
 def update_interval_from_options(options) -> timedelta:
@@ -144,7 +122,7 @@ class GeorgiaNaturalGasCoordinator(DataUpdateCoordinator):
         self.hass = hass
         self.config_entry = entry
         self.entry_id = entry.entry_id
-        self.client = GeorgiaNaturalGasClient(
+        self.client = PortalClient(
             session,
             entry.data["username"],
             entry.data["password"],
@@ -366,52 +344,53 @@ class GeorgiaNaturalGasCoordinator(DataUpdateCoordinator):
             len(self.price_plan_records),
         )
 
-    async def _download_detailed_csv(self, *, full_history: bool) -> str:
-        """Download Detailed billing CSV (full window or current bill)."""
+    async def _fetch_portal_history(self):
+        """Download My Bill history and build billing plus budget records."""
 
-        now = dt_util.now().replace(
-            hour=0,
-            minute=0,
-            second=0,
-            microsecond=0,
+        await self.client.login()
+        context = self.client.bill_context()
+        billing_csv = await self.client.download_billing_history()
+        usage_csv = await self.client.download_usage_history()
+        payment_csv = await self.client.download_payment_history()
+        account_number = canonical_account_number(
+            context.account_number,
+            self.records,
         )
-
-        if full_history:
-            start = _subtract_months(now, 24)
-            return await self.client.download_billing_data(
-                account_numbers=[self.account_selection],
-                start_date=_iso_utc_date(start),
-                end_date=_iso_utc_date(now),
-                is_current_bill_selected=False,
-            )
-
-        return await self.client.download_billing_data(
-            account_numbers=[self.account_selection],
-            start_date=_iso_utc_date(now),
-            end_date=_iso_utc_date(now),
-            is_current_bill_selected=True,
+        incoming, price_plan, capability = assemble_portal_history(
+            billing_csv=billing_csv,
+            usage_csv=usage_csv,
+            payment_csv=payment_csv,
+            customer_name=context.customer_name,
+            address=context.address,
+            account_number=account_number,
+            period_start=context.period_start,
+            period_end=context.period_end,
         )
-
-    async def _fetch_price_plan(self):
-        """Fetch and parse Price Plan history; tolerate missing plan support."""
-
-        try:
-            csv_data = await self.client.download_price_plan_history()
-            records = parse_price_plan_csv(csv_data)
-            capability = detect_plan_capability(
-                records,
-                fetch_succeeded=True,
-            )
-            return records, capability
-        except GNGAuthenticationError:
-            raise
-        except (GNGError, csv.Error, KeyError, TypeError, ValueError) as err:
-            _LOGGER.warning(
-                "Unable to load GNG Price Plan history; "
-                "falling back to Detailed cost components: %s",
-                err,
-            )
-            return [], PLAN_CAPABILITY_UNKNOWN
+        if incoming and self.price_plan_records:
+            first_bill_date = incoming[0].bill_date
+            prior = [
+                record
+                for record in self.price_plan_records
+                if record.bill_date < first_bill_date
+            ]
+            if prior:
+                opening = max(
+                    prior,
+                    key=lambda record: record.bill_date,
+                ).accumulated_variance
+                price_plan = [
+                    record.__class__(
+                        bill_date=record.bill_date,
+                        installment_amount=record.installment_amount,
+                        actual_bill_charges=record.actual_bill_charges,
+                        monthly_variance=record.monthly_variance,
+                        accumulated_variance=(
+                            record.accumulated_variance + opening
+                        ),
+                    )
+                    for record in price_plan
+                ]
+        return incoming, price_plan, capability
 
     async def _async_update_data(self):
         """Fetch and persist the selected GNG account's billing history."""
@@ -421,28 +400,10 @@ class GeorgiaNaturalGasCoordinator(DataUpdateCoordinator):
             self.config_entry.options
         )
 
-        full_history = not self.records
-
         try:
-            await self.client.login()
-
-            try:
-                csv_data = await self._download_detailed_csv(
-                    full_history=full_history,
-                )
-            except GNGError:
-                if full_history:
-                    raise
-                _LOGGER.warning(
-                    "Current-bill Detailed download failed; "
-                    "retrying with full history window."
-                )
-                csv_data = await self._download_detailed_csv(
-                    full_history=True,
-                )
-
-            price_plan_incoming, plan_capability = await self._fetch_price_plan()
-
+            incoming, price_plan_incoming, plan_capability = (
+                await self._fetch_portal_history()
+            )
         except GNGAuthenticationError as err:
             raise ConfigEntryAuthFailed(
                 "GNG authentication failed. Reauthentication is required."
@@ -458,36 +419,17 @@ class GeorgiaNaturalGasCoordinator(DataUpdateCoordinator):
                 f"Unable to communicate with GNG: {type(err).__name__}."
             ) from err
 
-        try:
-            incoming = parse_billing_csv(csv_data)
-
-            if not incoming:
-                if full_history:
-                    raise UpdateFailed("GNG returned no billing records.")
-                _LOGGER.warning(
-                    "Current-bill Detailed download returned no rows; "
-                    "retrying with full history window."
-                )
-                csv_data = await self._download_detailed_csv(full_history=True)
-                incoming = parse_billing_csv(csv_data)
-                if not incoming:
-                    raise UpdateFailed("GNG returned no billing records.")
-
-            issues = validate_billing_records(incoming)
-
-            if issues:
-                raise UpdateFailed(
-                    "GNG billing data failed validation: "
-                    + "; ".join(issues[:5])
-                )
-
-        except UpdateFailed:
-            raise
-
-        except (csv.Error, KeyError, TypeError, ValueError, ArithmeticError) as err:
+        except (KeyError, TypeError, ValueError, ArithmeticError) as err:
             raise UpdateFailed(
-                f"Unable to parse GNG billing data: {type(err).__name__}."
+                f"Unable to parse GNG billing data: {err}"
             ) from err
+
+        issues = validate_billing_records(incoming)
+        if issues:
+            raise UpdateFailed(
+                "GNG billing data failed validation: "
+                + "; ".join(issues[:5])
+            )
 
         merged = merge_billing_records(
             self.records,
@@ -557,12 +499,11 @@ class GeorgiaNaturalGasCoordinator(DataUpdateCoordinator):
         _LOGGER.info(
             "Updated GNG history for the selected account: "
             "%s billing records (%s received), %s Price Plan records, "
-            "plan_capability=%s, full_history=%s.",
+            "plan_capability=%s.",
             len(merged),
             len(incoming),
             len(merged_price_plan),
             plan_capability,
-            full_history,
         )
 
         return merged

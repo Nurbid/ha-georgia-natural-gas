@@ -183,6 +183,8 @@ def _build_meter_statistics(
     cumulative_usage = Decimal(0)
 
     for record in records:
+        if record.meter_reading is None:
+            break
         reading = Decimal(record.meter_reading)
 
         if previous_reading is not None:
