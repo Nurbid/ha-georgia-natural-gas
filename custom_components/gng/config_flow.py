@@ -4,12 +4,13 @@ import logging
 from collections.abc import Mapping
 from typing import Any
 
+import aiohttp
 import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.config_entries import ConfigEntry, OptionsFlowWithReload
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
-from homeassistant.core import callback
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.aiohttp_client import async_create_clientsession
 from homeassistant.helpers.selector import (
     SelectSelector,
     SelectSelectorConfig,
@@ -42,6 +43,24 @@ from .identity import account_display_name
 _LOGGER = logging.getLogger(__name__)
 
 
+async def _async_validate_credentials(
+    hass: HomeAssistant,
+    username: str,
+    password: str,
+) -> None:
+    """Log in on a short-lived session so portal cookies stay isolated."""
+
+    session = async_create_clientsession(
+        hass,
+        auto_cleanup=False,
+        cookie_jar=aiohttp.CookieJar(),
+    )
+    try:
+        await PortalClient(session, username, password).login()
+    finally:
+        session.detach()
+
+
 class GeorgiaNaturalGasConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     """Handle a GNG configuration flow."""
 
@@ -59,11 +78,12 @@ class GeorgiaNaturalGasConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             await self.async_set_unique_id(username.casefold())
             self._abort_if_unique_id_configured()
 
-            session = async_get_clientsession(self.hass)
-            client = PortalClient(session, username, password)
-
             try:
-                await client.login()
+                await _async_validate_credentials(
+                    self.hass,
+                    username,
+                    password,
+                )
 
             except GNGAuthenticationError:
                 errors["base"] = "invalid_auth"
@@ -119,14 +139,12 @@ class GeorgiaNaturalGasConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 await self.async_set_unique_id(username.casefold())
                 self._abort_if_unique_id_configured()
 
-            client = PortalClient(
-                async_get_clientsession(self.hass),
-                username,
-                password,
-            )
-
             try:
-                await client.login()
+                await _async_validate_credentials(
+                    self.hass,
+                    username,
+                    password,
+                )
 
             except GNGAuthenticationError:
                 errors["base"] = "invalid_auth"
@@ -186,15 +204,12 @@ class GeorgiaNaturalGasConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             password = user_input[CONF_PASSWORD]
 
-            session = async_get_clientsession(self.hass)
-            client = PortalClient(
-                session,
-                username,
-                password,
-            )
-
             try:
-                await client.login()
+                await _async_validate_credentials(
+                    self.hass,
+                    username,
+                    password,
+                )
 
             except GNGAuthenticationError:
                 errors["base"] = "invalid_auth"

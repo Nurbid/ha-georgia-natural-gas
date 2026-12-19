@@ -1,10 +1,11 @@
 
 """GNG integration."""
 
+import aiohttp
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.aiohttp_client import async_create_clientsession
 
 from .coordinator import GeorgiaNaturalGasCoordinator
 
@@ -20,7 +21,7 @@ async def async_setup_entry(
     coordinator = GeorgiaNaturalGasCoordinator(
         hass,
         entry,
-        async_get_clientsession(hass),
+        async_create_clientsession(hass, cookie_jar=aiohttp.CookieJar()),
     )
 
     await coordinator.async_config_entry_first_refresh()
